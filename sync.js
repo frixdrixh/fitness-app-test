@@ -147,6 +147,7 @@ export function status() {
   return 'Abgeglichen ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 fit.syncStatus = status;
+fit.syncZuletzt = () => (server ? S.zuletzt : null);
 fit.abgleichen = abgleichen;
 
 abgleichen();

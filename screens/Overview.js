@@ -97,7 +97,8 @@ function makeTheme(v, round, accent) {
       { label: 'Übersicht', id: 'o', href: 'R7_Overview.dc.html', d: 'M3 10.5L12 3l9 7.5M5.5 8.5V21h13V8.5M10 21v-6h4v6' },
       { label: 'Aktivität', id: 'a', href: 'R7_Activity.dc.html', d: 'M3 12h4l3-7 4 14 3-7h4' },
       { label: 'Ernährung', id: 'e', href: 'R7_Nutrition.dc.html', d: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.2 1.6-3.5 4.5-3.5 8.5H17' },
-      { label: 'Frei', id: 'x', href: '#', d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }
+      // 11.12./14.12.: fourth slot temporarily shows the logs (what was saved and sent lately)
+      { label: 'Logs', id: 'l', href: 'R7_Logs.dc.html', d: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' }
     ].map((n) => Object.assign(n, {
       style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: ' + (n.id === active ? p.acc : n.id === 'x' ? '#4A4A4A' : '#8C8C8C'),
       labelStyle: 'font-size: 10px; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (n.id === active ? p.text : n.id === 'x' ? '#4A4A4A' : '#8C8C8C')
@@ -286,7 +287,9 @@ class Component extends DCLogic {
     const READY = K ? K.ready : 82;
     const hue = READY < 50 ? 8 + READY / 50 * 40 : 48 + (READY - 50) / 50 * 87;
     const readyColor = 'hsl(' + Math.round(hue) + ', 82%, 56%)';
-    const readyText = READY >= 75 ? 'Bereit' : READY >= 50 ? 'Fast erholt' : 'Erholt sich';
+    // muscle groups by state, named by body region (shown under the legend)
+    const ST = (K && K.status) || BODY_STATUS, REG = { qu: 'Beine', hs: 'Beine', ad: 'Beine', ca: 'Beine', ti: 'Beine', gl: 'Gesäß', ch: 'Brust', la: 'Rücken', ub: 'Rücken', lb: 'Rücken', tr: 'Nacken', sh: 'Schultern', bi: 'Arme', tri: 'Arme', fa: 'Arme', ab: 'Bauch', ob: 'Bauch' };
+    const regionen = (v) => Object.keys(ST).filter((g) => ST[g] === v).map((g) => REG[g] || g).filter((x, i, a) => a.indexOf(x) === i).join(', ');
     return {
       t,
       nav: t.nav7('o', s.navHidden, run, start),
@@ -362,14 +365,20 @@ class Component extends DCLogic {
       bodyF: bodyPaths(false, K), bodyB: bodyPaths(true, K),
       figCol: 'display: flex; flex-direction: column; align-items: center; gap: 6px',
       figCap: 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.muted,
-      readyText: READY + '\u202F% ' + readyText,
-      readyAria: 'Bereitschaft ' + READY + ' Prozent, ' + readyText,
-      readyWord: 'font-size: 17px; font-weight: 700; color: ' + readyColor,
+      readyCol: 'display: flex; flex-direction: column; justify-content: space-between; gap: 18px; align-self: stretch; min-width: 0; padding: 4px 0 22px',
+      readyNum: String(READY),
+      readyAria: READY + ' Prozent Ready',
+      readyBig: 'display: flex; align-items: baseline; font-family: ' + p.num + '; font-size: 40px; line-height: 1; color: ' + readyColor + '; white-space: nowrap',
+      readyPct: 'font-size: 20px; margin-left: 2px',
+      readyWord: 'font-family: inherit; font-size: 17px; font-weight: 700; margin-left: 8px',
+      readyTrack: 'display: block; height: 4px; background: ' + p.s2,
+      readyFill: 'display: block; height: 100%; width: ' + READY + '%; background: ' + readyColor,
+      legendNames: 'font-size: 13px; line-height: 1.3; color: ' + p.text + '; padding-left: 16px',
       tinyLabel: 'font-size: 11px; color: ' + p.muted,
       legend: [
-        { title: 'Erholt sich', dot: 'width: 10px; height: 10px; background: #FF4A26' },
-        { title: 'Fast erholt', dot: 'width: 10px; height: 10px; background: #FFB19A' },
-        { title: 'Bereit', dot: 'width: 10px; height: 10px; background: ' + (this.props.karte !== 'Anatomisch' ? '#545963' : '#C9CED5') }
+        { title: 'Erholt sich', names: regionen('rec') || '–', dot: 'width: 10px; height: 10px; background: #FF4A26' },
+        { title: 'Fast erholt', names: regionen('mid') || '–', dot: 'width: 10px; height: 10px; background: #FFB19A' },
+        { title: 'Ready', names: Object.keys(ST).length ? 'alles andere' : 'alles', dot: 'width: 10px; height: 10px; background: ' + (this.props.karte !== 'Anatomisch' ? '#545963' : '#C9CED5') }
       ],
       legendItem: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: ' + p.muted,
       midNum: 'font-family: ' + p.num + '; font-size: 40px; line-height: 1',
@@ -459,14 +468,17 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <div style=${v.section}>
       <span style=${v.t.label}>Körper</span>
       <div style=${v.bodyGrid}>
-        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
-          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
-            <span style=${v.t.label}>Bereitschaft</span>
-            <span style=${v.readyWord} aria-label=${v.readyAria}>${v.readyText}</span>
+        <div style=${v.readyCol}>
+          <div style="display: flex; flex-direction: column; gap: 10px; min-width: 0" aria-label=${v.readyAria}>
+            <span style=${v.readyBig}>${v.readyNum}<span style=${v.readyPct}>%</span><span style=${v.readyWord}>Ready</span></span>
+            <span style=${v.readyTrack}><span style=${v.readyFill}></span></span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
             ${(v.legend || []).map((lg) => html`
-              <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
+              <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
+                <span style=${v.legendNames}>${lg.names}</span>
+              </div>
             `)}
           </div>
         </div>

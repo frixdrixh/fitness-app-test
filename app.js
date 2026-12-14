@@ -10,8 +10,10 @@ import Plan from './screens/Plan.js';
 import Detail from './screens/Detail.js';
 import Log from './screens/Log.js';
 import Done from './screens/Done.js';
+import Logs from './screens/Logs.js';
+import Library from './screens/Library.js';
 
-const ROUTES = { Overview, Settings, Checkin, Activity, Nutrition, Plan, Detail, Log, Done };
+const ROUTES = { Overview, Settings, Checkin, Activity, Nutrition, Plan, Detail, Log, Done, Logs, Library };
 const TRAINING = ['Plan', 'Detail', 'Log'];
 const root = document.getElementById('app');
 let accent = localStorage.getItem('akzent') || 'Lime';

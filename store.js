@@ -381,9 +381,54 @@ function masseSetzen(feld, v) {
   neu();
 }
 
+// ---------- Übungen ansehen (Bibliothek) ----------
+// Muskelgruppen der Karte, zu Filtern zusammengefasst
+const FILTER = [
+  { k: 'brust', name: 'Brust', g: ['ch'] }, { k: 'ruecken', name: 'Rücken', g: ['la', 'ub', 'lb'] },
+  { k: 'schultern', name: 'Schultern', g: ['sh', 'tr'] }, { k: 'arme', name: 'Arme', g: ['bi', 'tri', 'fa'] },
+  { k: 'bauch', name: 'Bauch', g: ['ab', 'ob'] }, { k: 'beine', name: 'Beine', g: ['qu', 'hs', 'gl', 'ad', 'ca', 'ti'] }
+];
+function uebungenListe() {
+  return Object.values(UEBUNGEN).map((u) => {
+    const haupt = FILTER.filter((f) => f.g.some((g) => u.gruppen[g] === 'h')).map((f) => f.k);
+    const alle = FILTER.filter((f) => f.g.some((g) => u.gruppen[g])).map((f) => f.k);
+    return { id: u.id, name: u.name, geraet: u.geraet, linie: u.linie, haupt, alle, bild: bilder(u.id, D.profil.figur)[2] };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+// eine Übung nur ansehen (ohne Training): gleiche Form wie uebung(), ohne Ziel und Sätze
+function uebungAnsehen(id) {
+  const u = UEBUNGEN[id];
+  if (!u) return null;
+  return { i: 0, n: 1, id, u: mitBildern(u), ziel: { saetze: 3, wdh: 10, kg: 0, pause: 90 }, saetze: [], fertig: false, pauseBis: 0, hinweis: '', ansicht: true };
+}
+// ---------- Logs: was zuletzt gespeichert (und übertragen) wurde, neueste zuerst ----------
+function logs(tage) {
+  const lim = key(plus(day(heuteKey()), -(tage || 28))), L = [];
+  const zeit = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  D.einheiten.forEach((e) => {
+    if (e.d < lim) return;
+    const zeilen = (e.ex || []).map((x) => {
+      const u = UEBUNGEN[x.id], S = x.saetze || [];
+      const gleich = S.length && S.every((y) => y.wdh === S[0].wdh && y.kg === S[0].kg);
+      const satz = !S.length ? '–' : gleich ? S.length + ' × ' + S[0].wdh + (S[0].kg ? ' · ' + kgText(S[0].kg) + ' kg' : '') : S.map((y) => y.wdh + (y.kg ? '×' + kgText(y.kg) : '')).join(' · ') + (S[0].kg ? ' kg' : '');
+      return { name: u ? u.kurz : x.id, wert: satz };
+    });
+    const rek = rekordeIn(e);
+    L.push({ d: e.d, t: e.start || 0, art: 'Training', titel: e.titel, meta: zeit(e.start) + ' · ' + dauerMin(e) + ' min · ' + zeilen.length + (zeilen.length === 1 ? ' Übung' : ' Übungen') + (rek ? ' · ' + rek + '× Rekord' : ''), zeilen });
+  });
+  (D.checkins || []).forEach((c) => {
+    if (c.d < lim) return;
+    const z = [c.gefuehl && { name: 'Gefühl', wert: c.gefuehl }, c.muskelkater && { name: 'Muskelkater', wert: c.muskelkater }, c.kg && { name: 'Gewicht', wert: kgText(c.kg) + ' kg' }].filter(Boolean);
+    L.push({ d: c.d, t: c.zeit ? Date.parse(c.zeit) : 0, art: 'Check-in', titel: 'Check-in', meta: (c.zeit ? zeit(Date.parse(c.zeit)) + ' · ' : '') + z.map((x) => x.wert).join(' · '), zeilen: [] });
+  });
+  (D.gewicht || []).forEach((g) => { if (g.d >= lim && !(D.checkins || []).some((c) => c.d === g.d && c.kg)) L.push({ d: g.d, t: 0, art: 'Gewicht', titel: 'Gewicht', meta: kgText(g.kg) + ' kg', zeilen: [] }); });
+  (D.masse || []).forEach((m) => { if (m.d >= lim && m.taille != null) L.push({ d: m.d, t: 0, art: 'Maße', titel: 'Taille', meta: kgText(m.taille) + ' cm', zeilen: [] }); });
+  return L.sort((a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : b.t - a.t));
+}
 const api = {
   daten: () => D,
   koerper, konstanz, coach, aktivitaet, rekordeIn, kennzahlen, masseSetzen,
+  uebungenListe, uebungAnsehen, logs, filter: FILTER,
   mass: (feld) => letzter(feld),
   heute, kalender, verlauf, naechstes, planSetzen, coachPlan, testplan,
   uebungen: UEBUNGEN, aufwaermen: AUFWAERMEN,

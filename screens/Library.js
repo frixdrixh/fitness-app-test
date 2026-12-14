@@ -1,0 +1,271 @@
+import { html } from '../vendor/htm-preact.js';
+import { DCLogic } from '../runtime.js';
+function makeTheme(v, round, accent) {
+  const ALL = {
+    A: { bg:'#0D0D0F', s1:'#19191C', s2:'#222226', line:'#26262B', idle:'#33333A', text:'#F4F4F5', muted:'#A1A1AA', acc:'#C5F36B', onAcc:'#0D0D0F', coach:'#FF8A4C', onCoach:'#0D0D0F', font:'Manrope, system-ui, sans-serif', num:'Manrope, system-ui, sans-serif', numW:800, w:700, r:20, rs:14, rb:18 },
+    B: { bg:'#111111', s1:'#171717', s2:'#1E1E1E', line:'#2A2A2A', idle:'#3A3A3A', text:'#F2F2F2', muted:'#9A9A9A', acc:'#FF6B2C', onAcc:'#111111', coach:'#8EA8FF', onCoach:'#111111', font:"'Inter Tight', system-ui, sans-serif", num:"'JetBrains Mono', monospace", numW:500, w:600, r:0, rs:8, rb:8 },
+    M: { bg:'#0F0F0F', s1:'#161616', s2:'#1D1D1D', line:'#2A2A2A', idle:'#3A3A3A', text:'#F2F2F2', muted:'#9A9A9A', acc:'#FF6B2C', onAcc:'#0F0F0F', coach:'#8EA8FF', onCoach:'#0F0F0F', font:"'Inter Tight', system-ui, sans-serif", num:"'JetBrains Mono', monospace", numW:500, w:600, r:0, rs:2, rb:2 },
+    C: { bg:'#000000', s1:'#000000', s2:'#0B0B0B', line:'#E6E6E6', idle:'#5A5A5A', text:'#FFFFFF', muted:'#B3B3B3', acc:'#5B7CFF', onAcc:'#000000', coach:'#FFFFFF', onCoach:'#000000', font:'Archivo, system-ui, sans-serif', num:'Archivo, system-ui, sans-serif', numW:800, w:500, r:0, rs:0, rb:0 }
+  };
+  const key = ALL[v] ? v : 'A';
+  const p = Object.assign({}, ALL[key]);
+  if (key === 'M' && accent === 'Kobalt') { p.acc = '#5B7CFF'; p.onAcc = '#0F0F0F'; p.coach = '#FF8A4C'; }
+  const ACC5 = { Orange: '#FF6B2C', Kobalt: '#5B7CFF', Lime: '#C5F36B', Mint: '#3EE0B0', Gelb: '#FFD23F', Violett: '#A98BFF' };
+  if (key === 'M' && (round === 'R5' || round === 'R6' || round === 'R7')) { p.acc = ACC5[accent] || (round === 'R5' ? ACC5.Mint : ACC5.Lime); p.onAcc = '#0F0F0F'; p.coach = '#F2F2F2'; p.onCoach = '#0F0F0F'; }
+  const A = key === 'A', C = key === 'C', M = key === 'M', up = !A;
+  const tag = (bg, fg) => 'display: inline-flex; align-items: center; background: ' + bg + '; color: ' + fg + '; ' + (A ? 'font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px' : C ? 'font-size: 12px; font-weight: 600; padding: 3px 6px; text-transform: uppercase' : 'font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 2px 6px; border-radius: ' + (key === 'M' ? 1 : 4) + 'px; text-transform: uppercase');
+  const t = {
+    key, p, A, C, M, up, icons: A, sq: C || M,
+    root: 'width: 100%; height: 100%; background: ' + p.bg + '; color: ' + p.text + '; font-family: ' + p.font + '; display: flex; flex-direction: column; overflow: hidden; position: relative',
+    scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: 170px',
+    header: 'padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 18px' + (C ? '; border-bottom: 1px solid ' + p.line : ''),
+    topbar: 'display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; padding-top: calc(env(safe-area-inset-top, 20px) + 8px); min-height: calc(env(safe-area-inset-top, 20px) + 64px); box-sizing: border-box' + (A ? '' : '; border-bottom: 1px solid ' + p.line),
+    label: A ? 'font-size: 13px; font-weight: 600; color: ' + p.muted : C ? 'font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: ' + p.muted : 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: ' + p.muted,
+    h1: A ? 'margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1' : M ? 'margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.0; text-transform: uppercase' : C ? 'margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.1; text-transform: uppercase' : 'margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.02',
+    h2: A ? 'margin: 0; font-size: 18px; font-weight: 800' : C ? 'margin: 0; font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.02em' : 'margin: 0; font-size: 18px; font-weight: 600',
+    meta: 'font-size: 14px; color: ' + p.muted,
+    body: 'margin: 0; font-size: 15px; line-height: 1.5; color: ' + (A ? '#D4D4D8' : p.text),
+    block: A ? 'margin: 0 16px 12px; background: ' + p.s1 + '; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px' + (C ? '' : '; background: ' + p.s1),
+    plain: A ? 'margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px',
+    coachTag: tag(p.coach, p.onCoach),
+    cbWrap: 'padding: 12px 20px 12px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 10px',
+    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 10px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
+    cbTail: 'position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; background: ' + (p.s2 || p.s1) + '; border-left: 1px solid ' + (p.idle || p.line) + '; border-bottom: 1px solid ' + (p.idle || p.line) + '; transform: rotate(45deg)',
+    cbHead: 'position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 20px',
+    cbBy: 'position: relative; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
+    cbText: 'position: relative; margin: 0; font-size: 15px; line-height: 1.45; color: ' + p.text,
+    // coach icon (person with small speech bubble, same as the hint symbol) beside the COACH label
+    coachD: 'M8.5 8a3 3 0 1 0 0.01 0M2.5 20c.7-3.4 3-5.5 6-5.5s5.3 2.1 6 5.5M15 3.5h6.5v5H18l-2 2v-2h-1z',
+    cbByRow: 'position: relative; display: inline-flex; align-items: center; gap: 8px; color: ' + p.acc,
+    cbChatBtn: 'position: relative; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: -12px -10px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: ' + p.muted,
+    newTag: A ? tag(p.coach, p.onCoach) : tag(p.text, p.bg),
+    nowTag: tag(p.acc, p.onAcc),
+    mutedTag: tag(A ? p.s2 : 'transparent', p.muted) + (A ? '' : '; box-shadow: inset 0 0 0 1px ' + p.idle),
+    link: 'font-size: ' + (up ? '12px' : '14px') + '; font-weight: 700; color: ' + (A ? p.coach : p.text) + '; background: none; border: 0; padding: 10px 0; cursor: pointer; font-family: inherit; text-decoration: ' + (A ? 'none' : 'underline') + '; text-underline-offset: 3px; letter-spacing: ' + (up ? '0.08em' : '0') + '; text-transform: ' + (up ? 'uppercase' : 'none'),
+    btn: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; height: ' + (C ? '60px' : '56px') + '; padding: 0 20px; border: 0; border-radius: ' + p.rb + 'px; background: ' + p.acc + '; color: ' + p.onAcc + '; font-family: inherit; font-size: ' + (up ? '14px' : '16px') + '; font-weight: ' + (A ? 800 : 600) + '; letter-spacing: ' + ((key === 'B' || M) ? '0.08em' : '0') + '; text-transform: ' + (up ? 'uppercase' : 'none') + '; text-decoration: none; cursor: pointer',
+    ghost: 'height: 44px; padding: 0 14px; border-radius: ' + (A ? 14 : p.rs) + 'px; border: ' + (A ? '0' : '1px solid ' + (C ? p.line : p.idle)) + '; background: ' + (A ? p.s1 : 'transparent') + '; color: ' + p.text + '; font-family: inherit; font-size: 13px; font-weight: ' + (A ? 700 : 600) + '; letter-spacing: ' + (up ? '0.06em' : '0') + '; text-transform: ' + (up ? 'uppercase' : 'none') + '; cursor: pointer; white-space: nowrap',
+    iconBtn: 'width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: ' + (A ? 14 : 0) + 'px; background: ' + (A ? p.s1 : 'transparent') + '; color: ' + p.text + '; text-decoration: none; border: 0; cursor: pointer',
+    thumb: 'width: 56px; height: 56px; border-radius: ' + p.rs + 'px; background: ' + p.s2 + '; display: flex; align-items: center; justify-content: center; flex-shrink: 0' + (C ? '; box-shadow: inset 0 0 0 1px ' + p.idle : ''),
+    num: 'font-family: ' + p.num + '; font-weight: ' + p.numW,
+    stat: A ? 'background: ' + p.s1 + '; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px' : 'padding: 12px 16px; display: flex; flex-direction: column; gap: 4px',
+    nav: 'height: 80px; flex-shrink: 0; background: ' + p.bg + '; border-top: 1px solid ' + p.line + '; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 20px; box-sizing: border-box',
+    ctaWrap: C ? 'position: absolute; left: 0; right: 0; bottom: 80px; border-top: 1px solid ' + p.line : 'position: absolute; left: 16px; right: 16px; bottom: 92px',
+    footer: 'position: absolute; left: 0; right: 0; bottom: 0; background: ' + p.bg + '; border-top: 1px solid ' + p.line + '; padding: ' + (C ? '0 0 26px' : '12px 16px calc(env(safe-area-inset-bottom, 12px) + 6px)'),
+    chip: (on) => 'height: 48px; min-width: 0; padding: 0 4px; border-radius: ' + (A ? 14 : p.rs) + 'px; border: 1px solid ' + (on ? p.acc : (A ? p.s2 : p.idle)) + '; background: ' + (on ? p.acc : (A ? p.s2 : 'transparent')) + '; color: ' + (on ? p.onAcc : p.text) + '; font-family: ' + p.num + '; font-size: 16px; font-weight: ' + (on ? Math.max(p.numW, 600) : 500) + '; cursor: pointer',
+    opt: (on) => 'height: 46px; padding: 0 6px; border-radius: ' + (A ? 12 : p.rs) + 'px; border: 1px solid ' + (on ? p.acc : (A ? p.s2 : p.idle)) + '; background: ' + (on ? p.acc : (A ? p.s2 : 'transparent')) + '; color: ' + (on ? p.onAcc : p.text) + '; font-family: inherit; font-size: 13px; font-weight: ' + (A ? 700 : 600) + '; letter-spacing: ' + (up ? '0.04em' : '0') + '; text-transform: ' + (up ? 'uppercase' : 'none') + '; cursor: pointer'
+  };
+  t.prefix = round === 'R7' ? 'R7_' : round === 'R6' ? 'R6_' : round === 'R5' ? 'R5_' : round === 'R4' ? 'R4' + (accent === 'Kobalt' ? 'K' : '') + '_' : (round || 'R2') + (key === 'A' ? '' : key) + '_';
+  t.navItems = (active) => [
+    { label: 'Übersicht', id: 'o', href: t.prefix + 'Overview.dc.html', d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+    { label: 'Heute', id: 'h', href: t.prefix + 'Plan.dc.html', d: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12' },
+    { label: 'Verlauf', id: 'v', href: round === 'R5' ? 'R5_History.dc.html' : '#', d: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+    { label: 'Profil', id: 'p', href: round === 'R5' ? 'R5_Profile.dc.html' : t.prefix + 'Overview.dc.html', d: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6' }
+  ].map((n) => Object.assign(n, {
+    style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-decoration: none; font-size: ' + (A ? '11px' : C ? '13px' : '10px') + '; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: ' + ((key === 'B' || M) ? '0.1em' : '0') + '; text-transform: ' + (up ? 'uppercase' : 'none') + '; color: ' + (n.id === active ? (A ? p.acc : p.text) : '#8C8C8C'),
+    dot: 'width: 5px; height: 5px; border-radius: ' + (C ? 0 : 3) + 'px; background: ' + (n.id === active && !A ? p.acc : 'transparent')
+  }));
+  t.nav6 = (active, hidden) => ({
+    style: 'position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; height: calc(62px + env(safe-area-inset-bottom, 0px)); background: ' + p.bg + '; border-top: 1px solid ' + p.line + '; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; transition: transform 0.25s ease; transform: translateY(' + (hidden ? '100%' : '0') + ')',
+    items: [
+      { label: 'Übersicht', id: 'o', href: 'R6_Overview.dc.html', d: 'M3 10.5L12 3l9 7.5M5.5 8.5V21h13V8.5M10 21v-6h4v6' },
+      { label: 'Coach', id: 'c', href: 'R6_Coach.dc.html', d: 'M4 4h16v12H9l-5 4zM8 9h8M8 12h5' },
+      { label: 'Profil', id: 'p', href: 'R6_Profile.dc.html', d: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6' }
+    ].map((n) => Object.assign(n, {
+      style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: ' + (n.id === active ? p.acc : '#8C8C8C'),
+      labelStyle: 'font-size: 10px; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (n.id === active ? p.text : '#8C8C8C')
+    }))
+  });
+  t.nav7 = (active, hidden, run, start) => ({
+    wrap: 'position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; transition: transform 0.25s ease; transform: translateY(' + (hidden ? '100%' : '0') + ')',
+    style: 'height: calc(62px + env(safe-area-inset-bottom, 0px)); background: ' + p.bg + '; border-top: 1px solid ' + p.line + '; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; transition: none',
+    // today's training not started yet: a start bar in the thumb zone, where the running bar appears later
+    start: {
+      on: !run && !!start, title: start ? start.title : '', meta: start ? start.meta : '',
+      style: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; height: 60px; padding: 0 16px 0 20px; background: ' + p.acc + '; color: ' + p.onAcc + '; text-decoration: none',
+      labelStyle: 'font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7',
+      titleStyle: 'font-size: 16px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+      goStyle: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase'
+    },
+    run: {
+      on: !!run, meta: run ? run.meta : '', title: run && run.title ? run.title : 'Training läuft',
+      style: 'display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 20px; gap: 10px; align-items: center; height: 48px; padding: 0 16px 0 20px; background: ' + p.acc + '; color: ' + p.onAcc + '; text-decoration: none',
+      dot: 'width: 8px; height: 8px; background: ' + p.onAcc,
+      titleStyle: 'font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase',
+      metaStyle: 'font-family: ' + p.num + '; font-size: ' + (run && run.pause ? '15px; font-weight: 600' : '13px')
+    },
+    items: [
+      { label: 'Übersicht', id: 'o', href: 'R7_Overview.dc.html', d: 'M3 10.5L12 3l9 7.5M5.5 8.5V21h13V8.5M10 21v-6h4v6' },
+      { label: 'Aktivität', id: 'a', href: 'R7_Activity.dc.html', d: 'M3 12h4l3-7 4 14 3-7h4' },
+      { label: 'Ernährung', id: 'e', href: 'R7_Nutrition.dc.html', d: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.2 1.6-3.5 4.5-3.5 8.5H17' },
+      // 11.12./14.12.: fourth slot temporarily shows the logs (what was saved and sent lately)
+      { label: 'Logs', id: 'l', href: 'R7_Logs.dc.html', d: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' }
+    ].map((n) => Object.assign(n, {
+      style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: ' + (n.id === active ? p.acc : n.id === 'x' ? '#4A4A4A' : '#8C8C8C'),
+      labelStyle: 'font-size: 10px; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (n.id === active ? p.text : n.id === 'x' ? '#4A4A4A' : '#8C8C8C')
+    }))
+  });
+  if (M && round === 'R7') {
+    t.h1 = t.h1.replace('font-size: 34px', 'font-size: 30px');
+    // size rules R7 (10.12.): primary 56, choices 48, secondary and icon buttons 44
+    const opt0 = t.opt, nav70 = t.nav7;
+    t.opt = (on) => opt0(on).replace('height: 46px', 'height: 48px');
+    t.nav7 = (a, h, r, st) => { const n = nav70(a, h, r, st); n.start.style = n.start.style.replace('height: 60px', 'height: 56px'); return n; };
+  }
+  return t;
+}
+// Tweak "titel": Groß (as designed), Titel normal (headings from 16px up in normal case), Alles normal (no capitals anywhere)
+function caseFix(v, mode) {
+  // decided 10.12.: normal-case titles, small labels stay in capitals
+  mode = mode || 'Titel normal';
+  const all = mode === 'Alles normal';
+  const fix = (s) => {
+    if (mode === 'Groß' || s.indexOf('text-transform: uppercase') < 0) return s;
+    const m = s.match(/font-size: (\d+(?:\.\d+)?)px/);
+    const fs = m ? parseFloat(m[1]) : 0;
+    const title = fs >= 16;
+    if (!title && !all) return s;
+    let r = s.replace(/text-transform: uppercase/g, 'text-transform: none');
+    if (title) r = r.replace(/letter-spacing: [^;]+/g, 'letter-spacing: -0.015em');
+    else {
+      r = r.replace(/letter-spacing: [^;]+/g, 'letter-spacing: 0.01em');
+      if (fs && fs <= 11) r = r.replace(/font-size: \d+(?:\.\d+)?px/, 'font-size: 12px');
+    }
+    return r;
+  };
+  // type scale R7 (10.12.): 11 caps labels · 13 meta · 15 body · 17 row titles · 20 · 24 sub-titles and stats · 30 page titles · 40 big numbers
+  const snap = (s) => s.indexOf('font-size') < 0 ? s : s.replace(/font-size: (\d+(?:\.\d+)?)px/g, (m, n) => {
+    n = parseFloat(n);
+    const muted = /#9A9A9A|#8C8C8C|#6E6E6E/i.test(s);
+    const r = n <= 11 ? 11 : n <= 13 ? 13 : n < 15 ? (muted ? 13 : 15) : n < 16 ? 15 : n <= 18 ? 17 : n <= 22 ? 20 : n <= 28 ? 24 : n <= 34 ? 30 : n <= 44 ? 40 : n;
+    return 'font-size: ' + r + 'px';
+  });
+  const walk = (x, d) => {
+    if (typeof x === 'string') return snap(fix(x));
+    if (d > 6 || !x || typeof x !== 'object') return x;
+    if (Array.isArray(x)) return x.map((y) => walk(y, d + 1));
+    if (Object.getPrototypeOf(x) !== Object.prototype) return x;
+    const o = {};
+    for (const k in x) o[k] = walk(x[k], d + 1);
+    return o;
+  };
+  return walk(v, 0);
+}
+
+// All exercises (building blocks): search by name or machine, filter by muscle group, tap to view the exercise.
+const FILTER_DEMO = [
+  { k: 'brust', name: 'Brust' }, { k: 'ruecken', name: 'Rücken' }, { k: 'schultern', name: 'Schultern' },
+  { k: 'arme', name: 'Arme' }, { k: 'bauch', name: 'Bauch' }, { k: 'beine', name: 'Beine' }
+];
+const CRUNCH = 'assets/crunch-c-v2.webp';
+const LIST_DEMO = [
+  { id: 'chest', name: 'Brustpresse', geraet: 'Brustpresse', linie: 'Brust · Trizeps', haupt: ['brust'], alle: ['brust', 'schultern', 'arme'] },
+  { id: 'pecdeck', name: 'Butterfly an der Maschine', geraet: 'Butterfly', linie: 'Brust · Schulter vorn', haupt: ['brust'], alle: ['brust', 'schultern'] },
+  { id: 'crunch', name: 'Crunch an der Bauchmaschine', geraet: 'Bauchmaschine', linie: 'Bauch gerade · Bauch schräg', haupt: ['bauch'], alle: ['bauch'], bild: CRUNCH },
+  { id: 'fly', name: 'Kabel-Crossover', geraet: 'Kabelzug', linie: 'Brust · Schulter vorn', haupt: ['brust'], alle: ['brust', 'schultern'] },
+  { id: 'lat', name: 'Latzug', geraet: 'Latzug', linie: 'Rücken breit · Bizeps', haupt: ['ruecken'], alle: ['ruecken', 'arme'] },
+  { id: 'mrow', name: 'Rudern an der Maschine', geraet: 'Rudermaschine', linie: 'Rücken Mitte · hintere Schulter', haupt: ['ruecken'], alle: ['ruecken', 'schultern', 'arme'] },
+  { id: 'mpress', name: 'Schulterpresse an der Maschine', geraet: 'Schulterpresse', linie: 'Schulter vorn · Trizeps', haupt: ['schultern'], alle: ['schultern', 'arme'] },
+  { id: 'lateral', name: 'Seitheben mit Kurzhanteln', geraet: 'Kurzhanteln', linie: 'Schulter seitlich', haupt: ['schultern'], alle: ['schultern'] },
+  { id: 'pushdown', name: 'Trizepsdrücken am Kabel', geraet: 'Kabelzug', linie: 'Trizeps', haupt: ['arme'], alle: ['arme'] },
+  { id: 'legext', name: 'Beinstrecker', geraet: 'Beinstrecker', linie: 'Oberschenkel vorn', haupt: ['beine'], alle: ['beine'] }
+];
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { q: '', f: null };
+  }
+  renderVals() { return caseFix(this.vals(), this.props.titel); }
+  vals() {
+    const t = makeTheme('M', 'R7', this.props.akzent ?? 'Lime');
+    const p = t.p, s = this.state;
+    const F = FIT();
+    const ALL = F ? F.uebungenListe() : LIST_DEMO, FL = F ? F.filter : FILTER_DEMO;
+    const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const q = norm(s.q.trim());
+    let list = ALL.filter((u) => (!s.f || u.alle.includes(s.f)) && (!q || norm(u.name + ' ' + u.geraet + ' ' + u.linie).includes(q)));
+    // with a muscle filter: exercises that train it as main muscle first, helpers after
+    if (s.f) list = list.filter((u) => u.haupt.includes(s.f)).concat(list.filter((u) => !u.haupt.includes(s.f)));
+    const fName = s.f ? (FL.find((x) => x.k === s.f) || {}).name : '';
+    return {
+      t,
+      backStyle: t.iconBtn + '; justify-self: center',
+      centerLabel: 'text-align: center; ' + t.label,
+      scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: 40px',
+      q: s.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      searchWrap: 'padding: 16px 20px 12px',
+      searchBox: 'display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: center; height: 48px; padding: 0 14px; background: ' + p.s1 + '; box-shadow: inset 0 0 0 1px ' + p.line + '; color: ' + p.muted,
+      searchIcon: 'display: block',
+      searchInput: 'width: 100%; min-width: 0; height: 46px; border: 0; outline: none; background: transparent; color: ' + p.text + '; font-family: inherit; font-size: 16px; -webkit-appearance: none; appearance: none',
+      chipRow: 'flex: 0 0 auto; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 20px 6px',
+      chips: [{ k: null, name: 'Alle' }].concat(FL).map((c) => ({
+        name: c.name, on: s.f === c.k,
+        pick: () => this.setState({ f: c.k }),
+        style: t.opt(s.f === c.k) + '; flex: 0 0 auto; padding: 0 16px; white-space: nowrap'
+      })),
+      countRow: 'padding: 14px 20px 8px',
+      countText: list.length + (list.length === 1 ? ' Übung' : ' Übungen') + (fName ? ' · ' + fName : ''),
+      rows: list.map((u, i) => {
+        const helper = s.f && !u.haupt.includes(s.f);
+        return {
+          name: u.name, meta: helper ? 'hilft mit · ' + u.linie : u.geraet + ' · ' + u.linie,
+          href: 'R7_Detail.dc.html?ex=' + u.id,
+          style: 'display: grid; grid-template-columns: 56px minmax(0, 1fr) 20px; gap: 14px; align-items: center; padding: 10px 20px; text-decoration: none; color: ' + p.text + '; border-top: 1px solid ' + p.line + (i === list.length - 1 ? '; border-bottom: 1px solid ' + p.line : ''),
+          // first pose of the default view, cut from the 4x4 sprite sheet
+          thumb: 'display: block; width: 56px; height: 56px; background-color: ' + p.s1 + (u.bild ? '; background-image: url(' + u.bild + '); background-size: 400% 400%; background-position: 0 0; background-repeat: no-repeat' : '')
+        };
+      }),
+      rowTitle: 'font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+      rowMeta: 'font-size: 13px; color: ' + p.muted + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+      chev: 'color: ' + p.muted,
+      none: list.length === 0,
+      noneText: 'margin: 0; padding: 18px 20px; font-size: 15px; color: ' + p.muted
+    };
+  }
+}
+Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
+  <div style=${v.t.topbar}>
+    <a href="R7_Activity.dc.html" aria-label="Zurück zur Aktivität" style=${v.backStyle}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <span style=${v.centerLabel}>Übungen</span>
+    <span></span>
+  </div>
+
+  <div style=${v.scroll}>
+    <div style=${v.searchWrap}>
+      <label style=${v.searchBox}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style=${v.searchIcon}><path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"></path></svg>
+        <input type="search" value=${v.q} onInput=${v.onQ} placeholder="Übung oder Gerät suchen" aria-label="Übung suchen" style=${v.searchInput} />
+      </label>
+    </div>
+
+    <div style=${v.chipRow} role="group" aria-label="Nach Muskelgruppe filtern">
+      ${(v.chips || []).map((c) => html`
+        <button onClick=${c.pick} aria-pressed=${c.on} style=${c.style}>${c.name}</button>
+      `)}
+    </div>
+
+    <div style=${v.countRow}>
+      <span style=${v.t.label}>${v.countText}</span>
+    </div>
+
+    ${(v.rows || []).map((r) => html`
+      <a href=${r.href} style=${r.style}>
+        <span style=${r.thumb}></span>
+        <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <span style=${v.rowTitle}>${r.name}</span>
+          <span style=${v.rowMeta}>${r.meta}</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style=${v.chev}><path d="M9 6l6 6-6 6"></path></svg>
+      </a>
+    `)}
+
+    ${v.none ? html`
+      <p style=${v.noneText}>Keine Übung gefunden.</p>
+    ` : null}
+  </div>
+</div>`; };
+Component.defaultProps = {"titel": "Titel normal"};
+export default Component;

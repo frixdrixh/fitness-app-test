@@ -97,7 +97,8 @@ function makeTheme(v, round, accent) {
       { label: 'Übersicht', id: 'o', href: 'R7_Overview.dc.html', d: 'M3 10.5L12 3l9 7.5M5.5 8.5V21h13V8.5M10 21v-6h4v6' },
       { label: 'Aktivität', id: 'a', href: 'R7_Activity.dc.html', d: 'M3 12h4l3-7 4 14 3-7h4' },
       { label: 'Ernährung', id: 'e', href: 'R7_Nutrition.dc.html', d: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.2 1.6-3.5 4.5-3.5 8.5H17' },
-      { label: 'Frei', id: 'x', href: '#', d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }
+      // 11.12./14.12.: fourth slot temporarily shows the logs (what was saved and sent lately)
+      { label: 'Logs', id: 'l', href: 'R7_Logs.dc.html', d: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' }
     ].map((n) => Object.assign(n, {
       style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: ' + (n.id === active ? p.acc : n.id === 'x' ? '#4A4A4A' : '#8C8C8C'),
       labelStyle: 'font-size: 10px; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (n.id === active ? p.text : n.id === 'x' ? '#4A4A4A' : '#8C8C8C')
@@ -246,10 +247,10 @@ class Component extends DCLogic {
         labelStyle: 'text-align: center; font-family: ' + p.num + '; font-size: 11px; color: ' + (x.plan ? p.acc : p.muted)
       })),
       listHead: 'display: flex; justify-content: space-between; align-items: baseline; padding: 18px 20px 8px',
-      past: PASTX.map((r, i) => ({
-        date: r.date, title: r.title, meta: r.meta, record: r.record || '', recordAria: r.recordAria || '', hasRecord: !!r.record,
-        row: 'display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 20px; border-top: 1px solid ' + p.line + (i === PASTX.length - 1 ? '; border-bottom: 1px solid ' + p.line : '')
-      })),
+      libRow: 'display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 14px; align-items: center; padding: 14px 20px; text-decoration: none; color: ' + p.text + '; border-bottom: 1px solid ' + p.line,
+      libIcon: 'width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: ' + p.s1 + '; box-shadow: inset 0 0 0 1px ' + p.line + '; color: ' + p.acc,
+      libTitle: 'font-size: 17px; font-weight: 700',
+      libMeta: (F ? Object.keys(F.uebungen).length : 15) + ' Übungen · suchen und nach Muskeln filtern',
       recTag: t.nowTag + '; gap: 4px; font-family: ' + p.num + '; font-size: 13px; letter-spacing: 0',
       dateCol: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted,
       pastTitle: 'font-size: 15px; font-weight: 600',
@@ -317,19 +318,14 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       </div>
     </div>
 
-    <div style=${v.listHead}>
-      <span style=${v.t.label}>Letzte Trainings</span>
-    </div>
-    ${(v.past || []).map((r) => html`
-      <div style=${r.row}>
-        <span style=${v.dateCol}>${r.date}</span>
-        <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
-          <span style=${v.pastTitle}>${r.title}</span>
-          <span style=${v.pastMeta}>${r.meta}</span>
-        </div>
-        ${r.hasRecord ? html`<span aria-label=${r.recordAria} style=${v.recTag}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M9.5 18h5"></path></svg>${r.record}</span>` : null}
-      </div>
-    `)}
+    <a href="R7_Library.dc.html" style=${v.libRow}>
+      <span style=${v.libIcon}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"></path></svg></span>
+      <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+        <span style=${v.libTitle}>Übungen</span>
+        <span style=${v.pastMeta}>${v.libMeta}</span>
+      </span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
 
     <div style=${v.listHead}>
       <span style=${v.t.label}>Fortschritt</span>

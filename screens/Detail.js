@@ -97,7 +97,8 @@ function makeTheme(v, round, accent) {
       { label: 'Übersicht', id: 'o', href: 'R7_Overview.dc.html', d: 'M3 10.5L12 3l9 7.5M5.5 8.5V21h13V8.5M10 21v-6h4v6' },
       { label: 'Aktivität', id: 'a', href: 'R7_Activity.dc.html', d: 'M3 12h4l3-7 4 14 3-7h4' },
       { label: 'Ernährung', id: 'e', href: 'R7_Nutrition.dc.html', d: 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.2 1.6-3.5 4.5-3.5 8.5H17' },
-      { label: 'Frei', id: 'x', href: '#', d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }
+      // 11.12./14.12.: fourth slot temporarily shows the logs (what was saved and sent lately)
+      { label: 'Logs', id: 'l', href: 'R7_Logs.dc.html', d: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' }
     ].map((n) => Object.assign(n, {
       style: 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: ' + (n.id === active ? p.acc : n.id === 'x' ? '#4A4A4A' : '#8C8C8C'),
       labelStyle: 'font-size: 10px; font-weight: ' + (n.id === active ? 700 : 500) + '; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (n.id === active ? p.text : n.id === 'x' ? '#4A4A4A' : '#8C8C8C')
@@ -185,7 +186,7 @@ class Component extends DCLogic {
     super(props);
     const demo = props && props.pause;
     const demoRest = demo === 'Ja' || demo === 'Überzogen';
-    const X = FIT() ? FIT().uebung(props && props.u != null ? Number(props.u) : null) : null;
+    const X = FIT() ? (props && props.ex ? FIT().uebungAnsehen(props.ex) : FIT().uebung(props && props.u != null ? Number(props.u) : null)) : null;
     this.state = Object.assign({
       tick: 0, playing: false, logged: false, feel: null, view: 2, rotating: false,
       hintOpen: !(props && props.hinweis === 'Nein'),
@@ -193,7 +194,8 @@ class Component extends DCLogic {
       restEnd: demo === 'Ja' ? Date.now() + 42000 : demo === 'Überzogen' ? Date.now() - 12000 : 0, restTotal: REST, now: Date.now()
     }, X ? { setsDone: X.saetze.length, logged: X.fertig, restEnd: X.fertig ? 0 : X.pauseBis, restTotal: X.ziel.pause, feel: X.e } : {});
   }
-  ex() { return FIT() ? FIT().uebung(this.props.u != null ? Number(this.props.u) : null) : null; }
+  // ?ex=<id>: only view an exercise from the library (no plan, no logging); otherwise exercise u of today's plan
+  ex() { return FIT() ? (this.props.ex ? FIT().uebungAnsehen(this.props.ex) : FIT().uebung(this.props.u != null ? Number(this.props.u) : null)) : null; }
   update(patch) {
     this.setState(patch);
   }
@@ -251,11 +253,13 @@ class Component extends DCLogic {
       t,
       coachIcon: this.props.coachIcon !== 'Ohne',
       hbByRow: t.cbByRow,
-      planHref: t.prefix + 'Plan.dc.html',
+      inPlan: !(X && X.ansicht),
+      footerStyle: X && X.ansicht ? 'display: none' : t.footer,
+      planHref: t.prefix + (X && X.ansicht ? 'Library.dc.html' : 'Plan.dc.html'),
       logHref: t.prefix + 'Log.dc.html',
       backStyle: t.iconBtn + '; justify-self: center',
       centerLabel: 'text-align: center; ' + t.label,
-      scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding: 0 0 ' + (s.logged ? 210 : resting ? 190 : 150) + 'px',
+      scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding: 0 0 ' + (X && X.ansicht ? 40 : s.logged ? 210 : resting ? 190 : 150) + 'px',
       titleWrap: 'display: flex; flex-direction: column; gap: 8px; padding: 16px 20px',
       titleStyle: 'margin: 0; font-size: 24px; font-weight: 800; line-height: 1.08; text-transform: uppercase; letter-spacing: -0.005em',
       hasHint: this.props.hinweis !== 'Nein' && (!X || !!X.hinweis),
@@ -263,7 +267,7 @@ class Component extends DCLogic {
       toggleHint: () => this.setState({ hintOpen: !s.hintOpen }),
       hintIcon: HINT_ICONS[this.props.symbol] || HINT_ICONS.Sprechblase,
       hintText: X ? X.hinweis : HINT_TEXT,
-      exCount: 'Übung ' + (X ? X.i + 1 : 1) + ' von ' + (X ? X.n : 6),
+      exCount: X && X.ansicht ? 'Übung' : 'Übung ' + (X ? X.i + 1 : 1) + ' von ' + (X ? X.n : 6),
       exTitle: X ? X.u.name : 'Crunch an der Bauchmaschine',
       exInfo: X ? X.u.info : 'Du rollst den Oberkörper gegen das Gewicht nach vorn ein. Das Becken bleibt auf dem Sitz, die Arme halten nur die Rolle.',
       exMain: X ? X.u.haupt : 'Gerader Bauchmuskel',
@@ -353,13 +357,15 @@ class Component extends DCLogic {
 }
 Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.t.topbar}>
-    <a href=${v.planHref} aria-label="Zurück zum Tagesplan" style=${v.backStyle}>
+    <a href=${v.planHref} aria-label="Zurück" style=${v.backStyle}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
     </a>
     <span style=${v.centerLabel}>${v.exCount}</span>
-    <a href="#" aria-label="Übung tauschen" style=${v.backStyle}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg>
-    </a>
+    ${v.inPlan ? html`
+      <a href="#" aria-label="Übung tauschen" style=${v.backStyle}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg>
+      </a>
+    ` : null}
   </div>
 
   <div style=${v.scroll}>
@@ -397,14 +403,16 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       <span style=${v.tempoVal}>${v.tempoText}</span>
     </div>
 
-    <div style=${v.statGrid}>
-      ${(v.stats || []).map((s) => html`
-        <div style=${s.style}>
-          <span style=${v.t.label}>${s.label}</span>
-          <span style=${v.statNum}>${s.value}<span style=${v.statUnit}>${s.unit}</span></span>
-        </div>
-      `)}
-    </div>
+    ${v.inPlan ? html`
+      <div style=${v.statGrid}>
+        ${(v.stats || []).map((s) => html`
+          <div style=${s.style}>
+            <span style=${v.t.label}>${s.label}</span>
+            <span style=${v.statNum}>${s.value}<span style=${v.statUnit}>${s.unit}</span></span>
+          </div>
+        `)}
+      </div>
+    ` : null}
 
     ${v.hintOpen ? html`
       ${v.hv.strip ? html`
@@ -447,7 +455,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     </div>
   </div>
 
-  <div style=${v.t.footer}>
+  <div style=${v.footerStyle}>
     ${v.notLogged ? html`
       <div style="display: flex; flex-direction: column; gap: 10px">
         <div style=${v.segGrid}>
