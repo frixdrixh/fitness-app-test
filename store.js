@@ -62,9 +62,29 @@ function planSetzen(plan) {
   if (!plan || typeof plan.tage !== 'object') throw new Error('Kein Plan');
   Object.values(plan.tage).forEach((t) => (t.uebungen || []).forEach((x) => { if (!UEBUNGEN[x.id]) throw new Error('Unbekannte Übung: ' + x.id); }));
   archivieren();
+  if (plan.von !== 'Testplan') coachMerken(coachPlan().tage, plan.tage, coachPlan().von === 'Testplan' || !D.coach);
   D.coach = Object.assign({ texte: {} }, plan);
   speichern('plan');
   neu();
+}
+// Was der Coach am Plan geändert hat, für die Logs (nur auf diesem iPhone, höchstens 50 Einträge)
+const CKEY = 'fitCoachLog';
+function coachLog() { try { return JSON.parse(localStorage.getItem(CKEY) || '[]'); } catch (e) { return []; } }
+function coachMerken(alt, neu, start) {
+  const k0 = heuteKey(), z = [];
+  if (start) z.push({ name: 'Start', wert: 'Der Coach übernimmt den Plan' });
+  const kurzTag = (k) => { const d = day(k); return WD[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+  if (!start) Array.from(new Set(Object.keys(alt || {}).concat(Object.keys(neu || {})))).filter((k) => k >= k0).sort().forEach((k) => {
+    const a = (alt || {})[k], b = (neu || {})[k];
+    if (a && !b) z.push({ name: kurzTag(k), wert: a.titel + ' → Pause' });
+    else if (!a && b) z.push({ name: kurzTag(k), wert: 'neu: ' + b.titel });
+    else if (a && b && a.titel !== b.titel) z.push({ name: kurzTag(k), wert: a.titel + ' → ' + b.titel });
+    else if (a && b && JSON.stringify(a.uebungen) !== JSON.stringify(b.uebungen)) z.push({ name: kurzTag(k), wert: b.titel + ': Übungen angepasst' });
+  });
+  if (!z.length) return;
+  const L = coachLog();
+  L.push({ zeit: Date.now(), zeilen: z });
+  try { localStorage.setItem(CKEY, JSON.stringify(L.slice(-50))); } catch (e) { /* egal */ }
 }
 // Testplan von Claude, bis Muse übernimmt: zwei Einheiten im Wechsel an den Wunsch-Tagen, vier Wochen voraus
 function testplan() {
@@ -392,7 +412,7 @@ function uebungenListe() {
   return Object.values(UEBUNGEN).map((u) => {
     const haupt = FILTER.filter((f) => f.g.some((g) => u.gruppen[g] === 'h')).map((f) => f.k);
     const alle = FILTER.filter((f) => f.g.some((g) => u.gruppen[g])).map((f) => f.k);
-    return { id: u.id, name: u.name, geraet: u.geraet, linie: u.linie, haupt, alle, bild: bilder(u.id, D.profil.figur)[2] };
+    return { id: u.id, name: u.name, geraet: u.geraet, linie: u.linie, haupt, alle, gruppen: u.gruppen, bild: bilder(u.id, D.profil.figur)[2] };
   }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 // eine Übung nur ansehen (ohne Training): gleiche Form wie uebung(), ohne Ziel und Sätze
@@ -423,6 +443,11 @@ function logs(tage) {
   });
   (D.gewicht || []).forEach((g) => { if (g.d >= lim && !(D.checkins || []).some((c) => c.d === g.d && c.kg)) L.push({ d: g.d, t: 0, art: 'Gewicht', titel: 'Gewicht', meta: kgText(g.kg) + ' kg', zeilen: [] }); });
   (D.masse || []).forEach((m) => { if (m.d >= lim && m.taille != null) L.push({ d: m.d, t: 0, art: 'Maße', titel: 'Taille', meta: kgText(m.taille) + ' cm', zeilen: [] }); });
+  coachLog().forEach((c) => {
+    const k = key(new Date(c.zeit));
+    if (k < lim) return;
+    L.push({ d: k, t: c.zeit, art: 'Coach', titel: 'Plan geändert', meta: zeit(c.zeit) + (c.zeilen[0] && c.zeilen[0].name === 'Start' ? ' · Coach übernimmt' : ' · ' + c.zeilen.length + (c.zeilen.length === 1 ? ' Tag' : ' Tage')), zeilen: c.zeilen });
+  });
   return L.sort((a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : b.t - a.t));
 }
 const api = {

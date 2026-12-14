@@ -5,7 +5,8 @@
 import fit from './store.js';
 
 const KEY = 'fitSync';
-const S = Object.assign({ rev: null, offen: false, ersetzen: false, etag: null, zuletzt: 0, fehler: '' }, lesen());
+// aus/ein: wann der Server zuletzt unseren Stand hatte (gesendet) bzw. wann der Plan zuletzt geholt wurde (empfangen)
+const S = Object.assign({ rev: null, offen: false, ersetzen: false, etag: null, zuletzt: 0, fehler: '', aus: 0, ein: 0, fehlerAus: '', fehlerEin: '', bekannt: false }, lesen());
 function lesen() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
 function merken() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* egal */ } }
 
@@ -34,6 +35,7 @@ async function pruefen() {
     const x = r.ok && (r.headers.get('content-type') || '').includes('json') ? await json(r) : null;
     if (!x || !x.app) { server = false; return false; }
     server = true;
+    S.bekannt = true;
     if (version === null) version = x.app;
     else if (x.app !== version && !imTraining() && !fit.daten().laufend) location.reload();
     return true;
@@ -47,7 +49,7 @@ async function planHolen() {
   if (!r.ok) throw new Error('Plan ' + r.status);
   const plan = await json(r);
   if (!plan || !plan.tage) return;
-  try { fit.planSetzen(plan); S.etag = r.headers.get('ETag'); } catch (e) { S.fehler = 'Plan: ' + e.message; }
+  try { fit.planSetzen(plan); S.etag = r.headers.get('ETag'); } catch (e) { throw new Error('Plan: ' + e.message); }
 }
 
 const anzahl = (d) => (d && Array.isArray(d.einheiten) ? d.einheiten.length : 0);
@@ -106,17 +108,22 @@ async function abgleichen() {
   if (laeuft) return;
   laeuft = true;
   try {
-    if (!(await pruefen())) return;
-    if (!S.rev && !S.zuletzt) await ersterKontakt();
-    await senden();
-    await planHolen();
-    S.zuletzt = Date.now();
-    S.fehler = '';
+    if (!(await pruefen())) { if (S.bekannt && !OHNE_SERVER) { S.fehlerAus = S.fehlerEin = 'Server nicht erreichbar'; } return; }
+    try {
+      if (!S.rev && !S.zuletzt) await ersterKontakt();
+      await senden();
+      if (!S.offen) S.aus = Date.now();
+      S.fehlerAus = '';
+    } catch (e) { S.fehlerAus = String(e && e.message || e); }
+    try { await planHolen(); S.ein = Date.now(); S.fehlerEin = ''; } catch (e) { S.fehlerEin = String(e && e.message || e); }
+    if (!S.fehlerAus && !S.fehlerEin) S.zuletzt = Date.now();
+    S.fehler = S.fehlerAus || S.fehlerEin;
   } catch (e) {
     S.fehler = String(e && e.message || e);
   } finally {
     laeuft = false;
     merken();
+    if (location.hash.startsWith('#/Logs') && window.__redraw) window.__redraw(); // Pfeile in den Logs auffrischen
     if (S.offen && server && aenderungen) bald(30000);
   }
 }
@@ -148,6 +155,8 @@ export function status() {
 }
 fit.syncStatus = status;
 fit.syncZuletzt = () => (server ? S.zuletzt : null);
+// für die Logs: Pfeile raus (gesendet) und rein (empfangen), je mit Zeit und Fehler
+fit.syncInfo = () => (server || (S.bekannt && !OHNE_SERVER) ? { aus: S.aus, ein: S.ein, fehlerAus: S.fehlerAus, fehlerEin: S.fehlerEin, offen: S.offen } : null);
 fit.abgleichen = abgleichen;
 
 abgleichen();

@@ -287,9 +287,6 @@ class Component extends DCLogic {
     const READY = K ? K.ready : 82;
     const hue = READY < 50 ? 8 + READY / 50 * 40 : 48 + (READY - 50) / 50 * 87;
     const readyColor = 'hsl(' + Math.round(hue) + ', 82%, 56%)';
-    // muscle groups by state, named by body region (shown under the legend)
-    const ST = (K && K.status) || BODY_STATUS, REG = { qu: 'Beine', hs: 'Beine', ad: 'Beine', ca: 'Beine', ti: 'Beine', gl: 'Gesäß', ch: 'Brust', la: 'Rücken', ub: 'Rücken', lb: 'Rücken', tr: 'Nacken', sh: 'Schultern', bi: 'Arme', tri: 'Arme', fa: 'Arme', ab: 'Bauch', ob: 'Bauch' };
-    const regionen = (v) => Object.keys(ST).filter((g) => ST[g] === v).map((g) => REG[g] || g).filter((x, i, a) => a.indexOf(x) === i).join(', ');
     return {
       t,
       nav: t.nav7('o', s.navHidden, run, start),
@@ -373,12 +370,11 @@ class Component extends DCLogic {
       readyWord: 'font-family: inherit; font-size: 17px; font-weight: 700; margin-left: 8px',
       readyTrack: 'display: block; height: 4px; background: ' + p.s2,
       readyFill: 'display: block; height: 100%; width: ' + READY + '%; background: ' + readyColor,
-      legendNames: 'font-size: 13px; line-height: 1.3; color: ' + p.text + '; padding-left: 16px',
       tinyLabel: 'font-size: 11px; color: ' + p.muted,
       legend: [
-        { title: 'Erholt sich', names: regionen('rec') || '–', dot: 'width: 10px; height: 10px; background: #FF4A26' },
-        { title: 'Fast erholt', names: regionen('mid') || '–', dot: 'width: 10px; height: 10px; background: #FFB19A' },
-        { title: 'Ready', names: Object.keys(ST).length ? 'alles andere' : 'alles', dot: 'width: 10px; height: 10px; background: ' + (this.props.karte !== 'Anatomisch' ? '#545963' : '#C9CED5') }
+        { title: 'Erholt sich', dot: 'width: 10px; height: 10px; background: #FF4A26' },
+        { title: 'Fast erholt', dot: 'width: 10px; height: 10px; background: #FFB19A' },
+        { title: 'Ready', dot: 'width: 10px; height: 10px; background: ' + (this.props.karte !== 'Anatomisch' ? '#545963' : '#C9CED5') }
       ],
       legendItem: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: ' + p.muted,
       midNum: 'font-family: ' + p.num + '; font-size: 40px; line-height: 1',
@@ -473,12 +469,9 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
             <span style=${v.readyBig}>${v.readyNum}<span style=${v.readyPct}>%</span><span style=${v.readyWord}>Ready</span></span>
             <span style=${v.readyTrack}><span style=${v.readyFill}></span></span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
             ${(v.legend || []).map((lg) => html`
-              <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
-                <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
-                <span style=${v.legendNames}>${lg.names}</span>
-              </div>
+              <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
             `)}
           </div>
         </div>
@@ -515,7 +508,6 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <div style=${v.section}>
       <div style=${v.formHead}>
         <span style=${v.t.label}>Form</span>
-        <a href="R7_Settings.dc.html" style=${v.formLink}>Maße eintragen</a>
       </div>
       <div style=${v.formTop}>
         <span style=${v.midNum} aria-label=${v.formAria}>${v.formNum}<span style=${v.midUnit}>/100</span></span>

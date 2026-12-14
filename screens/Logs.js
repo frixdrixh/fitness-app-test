@@ -154,6 +154,8 @@ function caseFix(v, mode) {
 // Logs: what was saved lately (and sent to the server), newest first. Temporary tab while the fourth slot is free.
 const LOGS = [
   { d: '2026-12-14', art: 'Check-in', titel: 'Check-in', meta: '08:12 · Gut · Leicht · 78,2 kg', zeilen: [] },
+  { d: '2026-12-14', art: 'Coach', titel: 'Plan geändert', meta: '07:30 · 2 Tage', zeilen: [
+    { name: 'Mi 16.12.', wert: 'Rücken · Bizeps · Bauch → Pause' }, { name: 'Do 17.12.', wert: 'neu: Rücken · Bizeps · Bauch' }] },
   { d: '2026-12-13', art: 'Training', titel: 'Brust · Schultern · Trizeps', meta: '18:05 · 52 min · 6 Übungen · 1× Rekord', zeilen: [
     { name: 'Brustpresse', wert: '3 × 12 · 30 kg' }, { name: 'Schulterpresse', wert: '3 × 12 · 20 kg' }, { name: 'Butterfly', wert: '12×25 · 12×25 · 10×27,5 kg' },
     { name: 'Seitheben', wert: '3 × 15 · 5 kg' }, { name: 'Trizepsdrücken', wert: '3 × 12 · 17,5 kg' }, { name: 'Bauchmaschine', wert: '3 × 15 · 25 kg' }] },
@@ -197,9 +199,17 @@ class Component extends DCLogic {
     const start = run || !H || H.st === 'erledigt' || H.st === 'ruhetag' ? null : { meta: 'Heute · ca. ' + F.profil().dauer + ' min', title: H.titel };
     const L = F ? F.logs(28) : LOGS;
     const heuteK = F ? F.key(new Date()) : HEUTE_DEMO;
-    const st = F && F.syncStatus ? F.syncStatus() : F ? null : 'Abgeglichen 08:12';
-    const zuletzt = F && F.syncZuletzt ? F.syncZuletzt() : null;
-    const offen = (it) => F && zuletzt != null && it.t > zuletzt;
+    // sync: arrow out (sent) and arrow in (received) with the time; same time = one item; a failing direction turns red
+    const SY = F ? (F.syncInfo ? F.syncInfo() : null) : { aus: Date.parse('2026-12-14T08:12'), ein: Date.parse('2026-12-14T08:12'), fehlerAus: '', fehlerEin: '' };
+    const hm = (ms) => { if (!ms) return '–'; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const OUT = 'M7 17L17 7M9 7h8v8', IN = 'M17 7L7 17M15 17H7V9', RED = '#FF4A26';
+    const chip = (icons, ms, bad) => ({ icons: icons.map((d) => ({ d })), time: hm(ms), style: 'display: inline-flex; align-items: center; gap: 2px; font-family: ' + p.num + '; font-size: 13px; color: ' + (bad ? RED : p.muted) });
+    const SI = !SY ? [{ icons: [], time: 'Kein Server', style: 'font-size: 13px; color: ' + p.muted }]
+      : hm(SY.aus) === hm(SY.ein) && !SY.fehlerAus === !SY.fehlerEin ? [chip([OUT, IN], SY.aus, SY.fehlerAus)]
+      : [chip([OUT], SY.aus, SY.fehlerAus), chip([IN], SY.ein, SY.fehlerEin)];
+    const SA = !SY ? 'Kein Server verbunden' : 'Gesendet ' + hm(SY.aus) + (SY.fehlerAus ? ', Fehler' : '') + ', empfangen ' + hm(SY.ein) + (SY.fehlerEin ? ', Fehler' : '');
+    const st = SY;
+    const offen = (it) => F && SY && it.art !== 'Coach' && it.t > (SY.aus || 0);
     const tagName = (k) => {
       const d = new Date(k + 'T12:00'), h = new Date(heuteK + 'T12:00'), off = Math.round((h - d) / 864e5);
       return off === 0 ? 'Heute' : off === 1 ? 'Gestern' : WDK[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
@@ -210,7 +220,7 @@ class Component extends DCLogic {
       if (!g || g.k !== it.d) { g = { k: it.d, label: tagName(it.d), items: [] }; days.push(g); }
       const id = it.d + ':' + i, open = s.open === id, can = it.zeilen.length > 0;
       g.items.push({
-        art: it.art, titel: it.titel, meta: it.meta + (offen(it) ? ' · noch nicht übertragen' : ''), zeilen: it.zeilen, open,
+        art: it.art, titel: it.titel, meta: it.meta + (offen(it) ? ' · nicht gesendet' : ''), zeilen: it.zeilen, open,
         toggle: () => { if (can) this.setState({ open: open ? null : id }); },
         wrap: 'display: flex; flex-direction: column; border-top: 1px solid ' + p.line,
         row: 'display: grid; grid-template-columns: 76px minmax(0, 1fr) 20px; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 10px 20px; border: 0; background: transparent; color: ' + p.text + '; font-family: inherit; text-align: left; cursor: ' + (can ? 'pointer' : 'default'),
@@ -228,20 +238,17 @@ class Component extends DCLogic {
       },
       scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: ' + (run ? 150 : start ? 160 : 100) + 'px',
       head: 'padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 16px; display: flex; flex-direction: column; gap: 10px',
-      syncRow: 'display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0 20px 8px; padding: 14px 16px; background: ' + p.s1 + '; box-shadow: inset 0 0 0 1px ' + p.line,
-      syncDot: 'width: 10px; height: 10px; background: ' + (!st ? p.muted : /Fehler/.test(st) ? '#FF4A26' : /Wartet|Verbinde/.test(st) ? '#FFB19A' : p.acc),
-      syncText: st || 'Nur auf diesem iPhone',
-      syncSub: st ? 'Alles bis dahin ist auf dem Server' : 'Kein Server verbunden, nichts wird übertragen',
-      syncTitle: 'font-size: 15px; font-weight: 600',
-      syncMeta: 'font-size: 13px; color: ' + p.muted,
+      syncWrap: 'display: flex; gap: 14px; align-items: center',
+      syncItems: SI,
+      syncAria: SA,
       days,
       dayHead: 'padding: 18px 20px 8px',
       artCol: 'font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.muted,
       itTitle: 'font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
       itMeta: 'font-size: 13px; line-height: 1.35; color: ' + p.muted,
       detail: 'display: flex; flex-direction: column; padding: 0 20px 12px 106px',
-      zRow: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid ' + p.line,
-      zName: 'font-size: 13px',
+      zRow: 'display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid ' + p.line,
+      zName: 'font-size: 13px; white-space: nowrap',
       zVal: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted + '; text-align: right',
       empty: L.length === 0,
       emptyText: 'margin: 0; padding: 18px 20px; font-size: 15px; color: ' + p.muted
@@ -252,14 +259,18 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div onScroll=${v.onScroll} style=${v.scroll}>
     <div style=${v.head}>
       <span style=${v.t.label}>Letzte 4 Wochen</span>
-      <h1 style=${v.t.h1}>Logs</h1>
-    </div>
-
-    <div style=${v.syncRow}>
-      <span style=${v.syncDot}></span>
-      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
-        <span style=${v.syncTitle}>${v.syncText}</span>
-        <span style=${v.syncMeta}>${v.syncSub}</span>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+        <h1 style=${v.t.h1}>Logs</h1>
+        <div style=${v.syncWrap} aria-label=${v.syncAria}>
+          ${(v.syncItems || []).map((si) => html`
+            <span style=${si.style}>
+              ${(si.icons || []).map((ic) => html`
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d=${ic.d}></path></svg>
+              `)}
+              <span>${si.time}</span>
+            </span>
+          `)}
+        </div>
       </div>
     </div>
 
